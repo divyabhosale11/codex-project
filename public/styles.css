@@ -515,3 +515,34 @@ dialog::backdrop {
 .list-options .field {
   min-width:110px;
 }
+
+/* Project organization and activity */
+.stats { grid-template-columns: repeat(4, 1fr); }
+.insights { display: flex; justify-content: space-between; align-items: center; gap: 20px; }
+.activity-chart { display: flex; gap: 9px; align-items: end; }
+.chart-column { display: grid; justify-items: center; align-content: end; gap: 3px; min-width: 30px; font-size: .7rem; color: var(--muted); }
+.chart-bar { width: 22px; border-radius: 5px 5px 2px 2px; background: var(--accent); }
+.project-form { display: flex; align-items: end; gap: 10px; margin: 14px 0; }
+.project-form .field { width: min(100%, 320px); }
+.project-list { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 0; padding: 0; }
+.project-item { display: flex; align-items: center; gap: 8px; padding: 4px 9px 4px 12px; border: 1px solid var(--border); border-radius: 10px; }
+.project-item button { background: transparent; color: #a33b47; padding: 5px; font-size: .8rem; }
+.project-tag, .overdue-tag { border-radius: 99px; padding: 2px 8px; background: #edf0f9; color: #40528e; }
+.overdue-tag { background: #fff0e8; color: #994326; }
+.task-form { grid-template-columns: minmax(150px, 2fr) repeat(3, minmax(100px, 1fr)) auto; }
+.list-options { flex-wrap: wrap; }
+.list-options .field { flex: 1; }
+@media (max-width: 900px) {
+  .task-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .title-field { grid-column: 1 / -1; }
+  .task-form > button { grid-column: auto; }
+  .list-heading { align-items: stretch; flex-direction: column; }
+}
+@media (max-width: 600px) {
+  .stats { grid-template-columns: repeat(2, 1fr); }
+  .insights { align-items: start; flex-direction: column; }
+  .activity-chart { width: 100%; justify-content: space-between; }
+  .task-form { grid-template-columns: 1fr; }
+  .title-field, .task-form > button { grid-column: auto; }
+  .project-form { flex-wrap: wrap; }
+}

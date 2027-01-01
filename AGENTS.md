@@ -2,7 +2,7 @@
 
 ## Structure
 
-The dashboard lives in `public/`. Express setup, routes, validation, task services and SQLite initialization live in `server/`. Node tests are in `test/` and browser tests are in `browser/`. See `README.md` for setup and migration instructions.
+The dashboard lives in `public/`. Express setup, routes, validation, task services and SQLite initialization live in `server/`. Node tests are in `test/` and browser tests are in `browser/`. See `README.md` for setup and `docs/architecture.md` for architecture and container instructions.
 
 ## Development
 

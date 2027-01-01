@@ -29,8 +29,17 @@ function validateTask(input, partial = false) {
     if (typeof done !== 'boolean') throw new Error('Done must be a boolean.');
     result.done = done;
   }
+  if (Object.hasOwn(input, 'projectId')) {
+    if (input.projectId !== null && (typeof input.projectId !== 'string' || !input.projectId || input.projectId.length > 200)) throw new Error('Project must be a valid ID or null.');
+    result.projectId = input.projectId;
+  }
   if (partial && !Object.keys(result).length) throw new Error('Provide at least one task field.');
   return result;
 }
 
-module.exports = { validateTask, validDate, priorities };
+function validateProject(input) {
+  if (!input || typeof input.name !== 'string' || !input.name.trim() || input.name.trim().length > 60) throw new Error('Project name must contain 1 to 60 characters.');
+  return { name: input.name.trim() };
+}
+
+module.exports = { validateTask, validateProject, validDate, priorities };

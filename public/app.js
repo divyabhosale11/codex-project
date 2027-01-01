@@ -12,9 +12,11 @@
   let editing = null;
   let legacyRaw = null;
   let busy = false;
+  let projects = [];
+  let searchTimer;
 
-  async function api(path = '', options = {}) {
-    const response = await fetch('/api/tasks' + path, {
+  async function request(path, options = {}) {
+    const response = await fetch(path, {
       ...options,
       headers: { 'Content-Type': 'application/json', ...options.headers }
     });
@@ -22,6 +24,11 @@
     const body = await response.json();
     if (!response.ok) throw new Error(body.error || 'Request failed.');
     return body;
+  }
+  function api(path = '', options = {}) { return request('/api/tasks' + path, options); }
+  function today() {
+    const date = new Date();
+    return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
   }
 
   function announce(message) { status.textContent = message; }
@@ -37,6 +44,8 @@
     filters.forEach(button => { button.disabled = value; });
     byId('priority-filter').disabled = value;
     byId('sort').disabled = value;
+    byId('project-filter').disabled = value;
+    byId('add-project').disabled = value;
     list.querySelectorAll('button, input').forEach(control => { control.disabled = value; });
     list.setAttribute('aria-busy', String(value));
   }
@@ -75,10 +84,13 @@
       main.append(element('div', 'task-title', task.title));
       const meta = element('div', 'task-meta');
       meta.append(element('span', 'priority priority-' + task.priority.toLowerCase(), task.priority));
+      const project = projects.find(p => p.id === task.projectId);
+      if (project) meta.append(element('span', 'project-tag', project.name));
       if (task.dueDate) {
         const time = element('time', '', 'Due ' + task.dueDate);
         time.dateTime = task.dueDate;
         meta.append(time);
+        if (!task.done && task.dueDate < today()) meta.append(element('span', 'overdue-tag', 'Overdue'));
       } else meta.append(element('span', '', 'No due date'));
       main.append(meta);
       const actions = element('div', 'task-actions');
@@ -94,9 +106,54 @@
     filters.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.filter === filter)));
   }
 
+  function renderProjects(items) {
+    projects = items;
+    for (const [id, initial] of [['task-project', 'Unassigned'], ['edit-project', 'Unassigned'], ['project-filter', 'All projects']]) {
+      const select = byId(id);
+      const previous = select.value;
+      const options = [new Option(initial, id === 'project-filter' ? 'all' : '')];
+      if (id === 'project-filter') options.push(new Option('Unassigned', 'unassigned'));
+      items.forEach(project => options.push(new Option(project.name, project.id)));
+      select.replaceChildren(...options);
+      if (options.some(option => option.value === previous)) select.value = previous;
+    }
+    const list = byId('project-list');
+    list.replaceChildren();
+    for (const project of items) {
+      const row = element('li', 'project-item');
+      row.append(element('span', '', project.name), action('Delete', 'Delete project ' + project.name, () => {
+        if (window.confirm('Delete project “' + project.name + '”? Its tasks will become unassigned.')) {
+          mutate(() => request('/api/projects/' + encodeURIComponent(project.id), { method: 'DELETE' }).then(() => {
+            if (byId('project-filter').value === project.id) byId('project-filter').value = 'all';
+          }), 'Project deleted.');
+        }
+      }, 'delete'));
+      list.append(row);
+    }
+  }
+
+  function renderAnalytics(data) {
+    byId('overdue-count').textContent = data.overdue;
+    byId('activity-summary').textContent = data.completed + ' of ' + data.total + ' tasks completed. Last seven days shown below.';
+    const chart = byId('activity-chart');
+    chart.replaceChildren();
+    const max = Math.max(1, ...data.days.map(day => day.completed));
+    for (const day of data.days) {
+      const column = element('div', 'chart-column');
+      column.setAttribute('role', 'listitem');
+      column.setAttribute('aria-label', day.date + ': ' + day.completed + ' completed');
+      const bar = element('span', 'chart-bar');
+      bar.style.height = Math.max(3, day.completed / max * 54) + 'px';
+      column.append(element('strong', '', String(day.completed)), bar, element('span', '', day.date.slice(5)));
+      chart.append(column);
+    }
+  }
+
   async function refresh() {
-    const params = new URLSearchParams({ status: filter, priority: byId('priority-filter').value, sort: byId('sort').value });
-    const [tasks, all] = await Promise.all([api('?' + params), api()]);
+    const params = new URLSearchParams({ status: filter, priority: byId('priority-filter').value, sort: byId('sort').value, search: byId('search').value, project: byId('project-filter').value });
+    const [tasks, all, projectList, analytics] = await Promise.all([api('?' + params), api(), request('/api/projects'), request('/api/analytics?date=' + today())]);
+    renderProjects(projectList);
+    renderAnalytics(analytics);
     render(tasks, all);
   }
   async function mutate(operation, message, after) {
@@ -128,13 +185,14 @@
     byId('edit-name').value = task.title;
     byId('edit-date').value = task.dueDate;
     byId('edit-priority').value = task.priority;
+    byId('edit-project').value = task.projectId || '';
     byId('edit-error').hidden = true;
     dialog.showModal();
   }
   byId('edit-form').addEventListener('submit', async event => {
     event.preventDefault();
     if (busy) return;
-    const data = { title: byId('edit-name').value, dueDate: byId('edit-date').value, priority: byId('edit-priority').value };
+    const data = { title: byId('edit-name').value, dueDate: byId('edit-date').value, priority: byId('edit-priority').value, projectId: byId('edit-project').value || null };
     setBusy(true);
     try {
       await api('/' + encodeURIComponent(editing), { method: 'PATCH', body: JSON.stringify(data) });
@@ -154,13 +212,28 @@
     event.preventDefault();
     const title = byId('task-input').value.trim();
     if (!title) { announce('Enter a task title.'); return; }
-    const data = { title, dueDate: byId('task-due-date').value, priority: byId('task-priority').value };
+    const data = { title, dueDate: byId('task-due-date').value, priority: byId('task-priority').value, projectId: byId('task-project').value || null };
     mutate(() => api('', { method: 'POST', body: JSON.stringify(data) }).then(() => form.reset()), 'Task added.', () => byId('task-input').focus());
   });
   filters.forEach(button => button.addEventListener('click', () => { filter = button.dataset.filter; reload(); }));
   byId('priority-filter').addEventListener('change', reload);
   byId('sort').addEventListener('change', reload);
   byId('retry').addEventListener('click', reload);
+  byId('project-filter').addEventListener('change', reload);
+  byId('search').addEventListener('input', () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(function searchRefresh() {
+      if (busy) { searchTimer = setTimeout(searchRefresh, 150); return; }
+      reload();
+    }, 250);
+  });
+  byId('project-form').addEventListener('submit', event => {
+    event.preventDefault();
+    const name = byId('project-name').value.trim();
+    if (!name) return;
+    mutate(() => request('/api/projects', { method: 'POST', body: JSON.stringify({ name }) })
+      .then(() => byId('project-form').reset()), 'Project added.', () => byId('project-name').focus());
+  });
 
   function readLegacy() {
     try {
