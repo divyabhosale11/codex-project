@@ -8,7 +8,7 @@ const { createTaskService } = require('../server/services/tasks');
 const { validateTask } = require('../server/validation/tasks');
 
 test('persists tasks across database reopen and sorts by priority and due date', () => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'aaj-tasks-'));
+  const dir = mkdtempSync(path.join(tmpdir(), 'dashboard-tasks-'));
   const file = path.join(dir, 'tasks.sqlite');
   let db;
   try {

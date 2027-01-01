@@ -1,4 +1,5 @@
 const { randomUUID } = require('node:crypto');
+const { selectTasks, taskAnalytics } = require('./task-views');
 
 function fromRow(row) {
   return row ? { ...row, done: Boolean(row.done) } : null;
@@ -28,14 +29,7 @@ function createTaskService(db) {
   }
   function list(filter = 'all', priority = 'all', sort = 'newest', search = '', project = 'all') {
     const rows = db.prepare('SELECT * FROM tasks').all().map(fromRow);
-    const query = search.trim().toLowerCase();
-    return rows.filter(t => (filter === 'all' || (filter === 'done' ? t.done : !t.done)) && (priority === 'all' || t.priority === priority)
-      && (project === 'all' || (project === 'unassigned' ? !t.projectId : t.projectId === project)) && (!query || t.title.toLowerCase().includes(query)))
-      .sort((a, b) => {
-        if (sort === 'due') return (a.dueDate || '9999').localeCompare(b.dueDate || '9999') || b.createdAt.localeCompare(a.createdAt);
-        if (sort === 'priority') return ['High', 'Medium', 'Low'].indexOf(a.priority) - ['High', 'Medium', 'Low'].indexOf(b.priority) || b.createdAt.localeCompare(a.createdAt);
-        return b.createdAt.localeCompare(a.createdAt);
-      });
+    return selectTasks(rows, filter, priority, sort, search, project);
   }
   function listProjects() { return db.prepare('SELECT * FROM projects ORDER BY name COLLATE NOCASE').all(); }
   function createProject(name) {
@@ -46,16 +40,7 @@ function createTaskService(db) {
   function removeProject(id) { return Boolean(db.prepare('DELETE FROM projects WHERE id = ?').run(id).changes); }
   function hasProject(id) { return !id || Boolean(projectGet.get(id)); }
   function analytics(today = new Date().toISOString().slice(0, 10)) {
-    const tasks = list();
-    const end = new Date(today + 'T00:00:00Z');
-    const days = Array.from({ length: 7 }, (_, index) => {
-      const date = new Date(end);
-      date.setUTCDate(date.getUTCDate() - 6 + index);
-      const key = date.toISOString().slice(0, 10);
-      return { date: key, completed: tasks.filter(t => t.done && t.completedAt && t.completedAt.slice(0, 10) === key).length };
-    });
-    return { total: tasks.length, completed: tasks.filter(t => t.done).length,
-      overdue: tasks.filter(t => !t.done && t.dueDate && t.dueDate < today).length, days };
+    return taskAnalytics(list(), today);
   }
   function importTasks(tasks) {
     let imported = 0;

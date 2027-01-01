@@ -12,6 +12,7 @@
   let editing = null;
   let legacyRaw = null;
   let busy = false;
+  let demo = false;
   let projects = [];
   let searchTimer;
 
@@ -46,7 +47,7 @@
     byId('sort').disabled = value;
     byId('project-filter').disabled = value;
     byId('add-project').disabled = value;
-    list.querySelectorAll('button, input').forEach(control => { control.disabled = value; });
+    list.querySelectorAll('button, input').forEach(control => { control.disabled = value || demo; });
     list.setAttribute('aria-busy', String(value));
   }
   function element(tag, className, text) {
@@ -75,6 +76,7 @@
       check.type = 'checkbox';
       check.id = 'check-' + task.id;
       check.checked = task.done;
+      check.disabled = demo;
       check.setAttribute('aria-label', 'Mark ' + task.title + (task.done ? ' as pending' : ' as done'));
       check.addEventListener('change', () => mutate(
         () => api('/' + encodeURIComponent(task.id), { method: 'PATCH', body: JSON.stringify({ done: !task.done }) }),
@@ -94,8 +96,8 @@
       } else meta.append(element('span', '', 'No due date'));
       main.append(meta);
       const actions = element('div', 'task-actions');
-      actions.append(action('Edit', 'Edit ' + task.title, () => openEdit(task)));
-      actions.append(action('Delete', 'Delete ' + task.title, () => {
+      if (!demo) actions.append(action('Edit', 'Edit ' + task.title, () => openEdit(task)));
+      if (!demo) actions.append(action('Delete', 'Delete ' + task.title, () => {
         if (window.confirm('Delete “' + task.title + '”?')) {
           mutate(() => api('/' + encodeURIComponent(task.id), { method: 'DELETE' }), 'Task deleted.', () => byId('list-title').focus());
         }
@@ -121,7 +123,8 @@
     list.replaceChildren();
     for (const project of items) {
       const row = element('li', 'project-item');
-      row.append(element('span', '', project.name), action('Delete', 'Delete project ' + project.name, () => {
+      row.append(element('span', '', project.name));
+      if (!demo) row.append(action('Delete', 'Delete project ' + project.name, () => {
         if (window.confirm('Delete project “' + project.name + '”? Its tasks will become unassigned.')) {
           mutate(() => request('/api/projects/' + encodeURIComponent(project.id), { method: 'DELETE' }).then(() => {
             if (byId('project-filter').value === project.id) byId('project-filter').value = 'all';
@@ -218,7 +221,7 @@
   filters.forEach(button => button.addEventListener('click', () => { filter = button.dataset.filter; reload(); }));
   byId('priority-filter').addEventListener('change', reload);
   byId('sort').addEventListener('change', reload);
-  byId('retry').addEventListener('click', reload);
+  byId('retry').addEventListener('click', initialize);
   byId('project-filter').addEventListener('change', reload);
   byId('search').addEventListener('input', () => {
     clearTimeout(searchTimer);
@@ -286,6 +289,23 @@
     }, 'Backup imported.');
     event.target.value = '';
   });
-  readLegacy();
-  reload();
+  async function initialize() {
+    try {
+      const config = await request('/api/config');
+      demo = config.demo === true;
+      if (demo) {
+        byId('demo-notice').hidden = false;
+        byId('workspace-label').textContent = 'Portfolio demo';
+        byId('project-form').hidden = true;
+        byId('migration').hidden = true;
+        form.closest('section').hidden = true;
+      } else {
+        readLegacy();
+      }
+      await reload();
+    } catch (error) {
+      showError(error.message || 'Unable to load workspace settings.');
+    }
+  }
+  initialize();
 }());

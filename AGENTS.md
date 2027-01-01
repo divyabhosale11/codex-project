@@ -8,6 +8,10 @@ The dashboard lives in `public/`. Express setup, routes, validation, task servic
 
 Use Node.js 24 or newer. Run `npm ci` and `npm start` for local development. Keep the server bound to the local machine unless deployment requirements change. Use plain HTML, CSS and JavaScript for the frontend.
 
+The root `app.js` is the Vercel entry point. Hosted deployments use Turso/libSQL through environment variables documented in the README. Keep local SQLite support working.
+
+The Vercel entry point serves a read-only portfolio demo. Use only the sample dataset in `server/demo-data.js` and seed a dedicated empty database with `npm run seed:demo -- --confirm-demo`.
+
 ## Tests
 
 Run `npm test` for Node tests. Run `npm run test:browser` after installing Playwright Chromium or selecting installed Chrome with `PLAYWRIGHT_CHANNEL`. Tests must use temporary or in-memory databases and must not alter personal tasks.

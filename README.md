@@ -25,13 +25,27 @@ npm start
 
 Open [http://localhost:3000](http://localhost:3000).
 
+Local runs use `data/tasks.sqlite` by default. Set `TASK_DB` to use another SQLite file.
+
+## Public Portfolio Demo
+
+The Vercel entry point serves a read-only sample workspace. Visitors can search, filter, sort, and view activity. Task editing and imports remain available in the local app.
+
+1. Create a new, empty libSQL database in [Turso](https://turso.tech/). Obtain its database URL and token.
+2. Set `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` in your local terminal, then run `npm run seed:demo -- --confirm-demo`. The seed command refuses to change a nonempty database.
+3. Import this repository into [Vercel](https://vercel.com/) using the **Express** preset and repository root.
+4. Add the same two environment variables in the Vercel project settings for the intended environment, then deploy.
+5. Open the deployment URL and confirm the sample projects, tasks, and activity appear.
+
+Use a dedicated demo database. Never import personal tasks into it. The deployment does not copy local SQLite data. See the [deployment guide](docs/architecture.md#vercel-deployment) for configuration details.
+
 ## Tech Stack
 
 | Layer | Technology |
 | --- | --- |
 | Frontend | HTML, CSS, JavaScript |
 | Backend | Node.js, Express |
-| Database | SQLite |
+| Database | SQLite locally, Turso/libSQL on Vercel |
 | Testing | Node.js, Playwright |
 
 ## Testing

@@ -4,3 +4,6 @@ test-results/
 playwright-report/
 *.sqlite
 *.sqlite-*
+.vercel/
+.env
+.env.*
