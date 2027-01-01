@@ -1,0 +1,20 @@
+{
+  "name": "daily-task-dashboard",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A personal task dashboard",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node server/server.js",
+    "test": "node --test test/*.test.js",
+    "test:browser": "playwright test"
+  },
+  "dependencies": {
+    "express": "^5.3.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1"
+  }
+}
